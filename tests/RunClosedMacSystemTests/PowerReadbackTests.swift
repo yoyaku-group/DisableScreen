@@ -7,6 +7,22 @@ import XCTest
 /// broken).
 final class PowerReadbackTests: XCTestCase {
 
+    func testLargeOutputOnBothStreamsDoesNotBlock() {
+        let output = PowerReadback.run("/bin/sh", ["-c", "head -c 131072 /dev/zero >&2; head -c 131072 /dev/zero; printf ' SleepDisabled 1\\n'"] , timeout: 10)
+        XCTAssertNotNil(output)
+        XCTAssertTrue(output?.hasSuffix(" SleepDisabled 1\n") == true)
+    }
+
+    func testHungReadReturnsUnknownPromptly() {
+        let start = Date()
+        XCTAssertNil(PowerReadback.run("/bin/sleep", ["30"], timeout: 0.2))
+        XCTAssertLessThan(Date().timeIntervalSince(start), 3)
+    }
+
+    func testFailedCommandReturnsUnknown() {
+        XCTAssertNil(PowerReadback.run("/usr/bin/false", [], timeout: 3))
+    }
+
     func testParsesRealTabSeparatedOutput() {
         // Exactly what `pmset -g` prints (tab-separated).
         let output = "System-wide power settings:\n SleepDisabled\t\t1\n Sleep On Power Button 1\n disksleep            10\n"
